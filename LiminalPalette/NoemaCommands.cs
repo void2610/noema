@@ -206,6 +206,19 @@ namespace Void2610.Noema
             return node == null ? UiQuery.DescribeNotFound(id) : UiInspect.EffectiveAlpha(node.GameObject).ToString("0.00", CultureInfo.InvariantCulture);
         }
 
+        [LiminalCommand("Ui/SameAlpha", Description = "2 つの ID のノードの実効 alpha が小数 2 桁で同じなら \"true\" (一緒にフェードするはずの 2 つを、同じ瞬間に比べる)")]
+        public static string SameAlpha(string id, string otherId)
+        {
+            var node = UiQuery.FindById(id);
+            if (node == null) return UiQuery.DescribeNotFound(id);
+            var other = UiQuery.FindById(otherId);
+            if (other == null) return UiQuery.DescribeNotFound(otherId);
+            // 別々のコマンドで読むと間にフレームが進むので、同じ呼び出しの中で 2 つを読む
+            var a = UiInspect.EffectiveAlpha(node.GameObject).ToString("0.00", CultureInfo.InvariantCulture);
+            var b = UiInspect.EffectiveAlpha(other.GameObject).ToString("0.00", CultureInfo.InvariantCulture);
+            return a == b ? "true" : $"false ({a} / {b})";
+        }
+
         [LiminalCommand("Ui/Scale", Description = "ID のノードの localScale.x を小数 2 桁で返す。選択やホバーで拡大・縮小する演出の途中と完了を観測する")]
         public static string Scale(string id)
         {

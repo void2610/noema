@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- LiminalPalette コマンド `Ui/SameAlpha`: 2 つのノードの実効 alpha を同じ呼び出しの中で読んで比べる。一緒にフェードするはずの 2 つを、別々に読む間にフレームが進むことなく比べられる
 - `UiNavigation.NavigateAsync` / `IUiNavigationDriver` / `InputSystemNavigationDriver`: 仮想ゲームパッドの十字キーを実入力の経路で押す。EventSystem の move を止めて自前でナビゲーションを解決するライブラリ (arinn など) でも、ゲーム側の配線まで含めて検証できる
 - LiminalPalette コマンド `Ui/Navigate`
 - `UiNavigation.PressAsync` / `IUiPadButtonDriver` / `UiPadButton`: 仮想ゲームパッドのボタン (決定の South、Cancel の East など) を実入力の経路で押す。Graphic を持たない要素 (仮想カーソルのアンカーなど) の決定や、入力アクションを購読する Cancel まで検証できる
