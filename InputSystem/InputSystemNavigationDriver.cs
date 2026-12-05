@@ -74,7 +74,7 @@ namespace Void2610.Noema
         {
             var gamepad = Acquire();
             var pressed = HeldState();
-            foreach (var button in buttons) pressed = pressed.WithButton(button);
+            foreach (var button in buttons) pressed = WithPressed(pressed, button);
             InputSystem.QueueStateEvent(gamepad, pressed);
             await WaitFramesAsync(cancellationToken);
             // 離しを届けないと、次の押下が同じ向きのときに新しい押下として扱われない
@@ -96,8 +96,24 @@ namespace Void2610.Noema
         private GamepadState HeldState()
         {
             var state = new GamepadState();
-            foreach (var held in _held) state = state.WithButton(held);
+            foreach (var held in _held) state = WithPressed(state, held);
             return state;
+        }
+
+        // トリガーはビットのボタンでなくアナログ値なので WithButton では押せず、引き切った値にする
+        private static GamepadState WithPressed(GamepadState state, GamepadButton button)
+        {
+            switch (button)
+            {
+                case GamepadButton.LeftTrigger:
+                    state.leftTrigger = 1f;
+                    return state;
+                case GamepadButton.RightTrigger:
+                    state.rightTrigger = 1f;
+                    return state;
+                default:
+                    return state.WithButton(button);
+            }
         }
 
         private Keyboard AcquireKeyboard()
