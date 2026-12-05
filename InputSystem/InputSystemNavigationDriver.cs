@@ -145,6 +145,10 @@ namespace Void2610.Noema
             UiPadButton.DpadDown => GamepadButton.DpadDown,
             UiPadButton.DpadLeft => GamepadButton.DpadLeft,
             UiPadButton.DpadRight => GamepadButton.DpadRight,
+            UiPadButton.LeftStickPress => GamepadButton.LeftStick,
+            UiPadButton.RightStickPress => GamepadButton.RightStick,
+            UiPadButton.LeftTrigger => GamepadButton.LeftTrigger,
+            UiPadButton.RightTrigger => GamepadButton.RightTrigger,
             _ => GamepadButton.Select,
         };
 

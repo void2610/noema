@@ -32,6 +32,10 @@ namespace Void2610.Noema
         DpadDown,
         DpadLeft,
         DpadRight,
+        LeftStickPress,
+        RightStickPress,
+        LeftTrigger,
+        RightTrigger,
     }
 
     /// <summary>
@@ -106,7 +110,7 @@ namespace Void2610.Noema
             return new UiPointer.ClickResult(true, $"{parsed} x{times}");
         }
 
-        /// <summary>button ("South" / "East" / "West" / "North" / "LeftShoulder" / "RightShoulder" / "Start" / "Select" / "DpadUp" / "DpadDown" / "DpadLeft" / "DpadRight"、大文字小文字は問わない) を times 回押して離す</summary>
+        /// <summary>button ("South" / "East" / "West" / "North" / "LeftShoulder" / "RightShoulder" / "Start" / "Select" / "DpadUp" / "DpadDown" / "DpadLeft" / "DpadRight" / "LeftStickPress" / "RightStickPress" / "LeftTrigger" / "RightTrigger"、大文字小文字は問わない) を times 回押して離す</summary>
         public static async Awaitable<UiPointer.ClickResult> PressAsync(string button, int times = 1, CancellationToken cancellationToken = default)
         {
             if (!TryParseButton(button, out var parsed)) return new UiPointer.ClickResult(false, $"button '{button}' は {string.Join(" / ", Enum.GetNames(typeof(UiPadButton)))} のいずれか");
