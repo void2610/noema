@@ -35,12 +35,19 @@ namespace Void2610.Noema
 
         public async Awaitable MoveAsync(Vector2 screenPosition, CancellationToken cancellationToken)
         {
+            var created = _mouse == null || !_mouse.added;
             var mouse = Acquire();
             // 位置の値が変わらないとアクションの performed が出ず、ゲームは直前に実マウスが残した位置を持ち続けるため、同じ位置へは一度ずらしてから戻す
             if (Vector2.Distance(mouse.position.ReadValue(), screenPosition) < SAME_POSITION_EPSILON)
             {
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition + Vector2.right });
                 await Awaitable.NextFrameAsync(cancellationToken);
+            }
+            // 実マウスの無い環境では、作った直後の位置が最初に観測される位置になり、位置の変化で判定するホバー選択が動いたと見なさないため、ずらした位置を先に読ませる
+            else if (created)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition + Vector2.right });
+                await WaitFramesAsync(cancellationToken);
             }
             InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition });
             await WaitFramesAsync(cancellationToken);

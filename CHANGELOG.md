@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- 実マウスの無い環境で、作ったばかりの仮想マウスで `Ui/DeviceHover` すると、位置の変化で判定するホバー選択 (arinn など) が選択を移さなかった。作った直後は、ずらした位置を先に読ませてから目的の位置へ動かす
+
 ### Added
 - LiminalPalette コマンド `Ui/SameAlpha`: 2 つのノードの実効 alpha を同じ呼び出しの中で読んで比べる。一緒にフェードするはずの 2 つを、別々に読む間にフレームが進むことなく比べられる
 - `UiNavigation.NavigateAsync` / `IUiNavigationDriver` / `InputSystemNavigationDriver`: 仮想ゲームパッドの十字キーを実入力の経路で押す。EventSystem の move を止めて自前でナビゲーションを解決するライブラリ (arinn など) でも、ゲーム側の配線まで含めて検証できる
