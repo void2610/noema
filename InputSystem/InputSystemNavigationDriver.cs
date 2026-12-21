@@ -15,6 +15,8 @@ namespace Void2610.Noema
         private const string KEYBOARD_DEVICE_NAME = "NoemaVirtualKeyboard";
         // 状態イベントは次の Input System 更新で処理され、それを読む Update / アクションのコールバックはさらに後になる
         private const int FRAMES_PER_STEP = 2;
+        // 押した状態を読ませるのは 1 フレームだけにする。2 フレーム見せると、そのフレームが重いときに押しっぱなしのリピート (実時間) が出て二度動く
+        private const int PRESSED_FRAMES = 1;
 
         private static InputSystemNavigationDriver _installed;
 
@@ -65,7 +67,7 @@ namespace Void2610.Noema
         {
             var keyboard = AcquireKeyboard();
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(System.Enum.Parse<Key>(key, true)));
-            await WaitFramesAsync(cancellationToken);
+            await WaitFramesAsync(PRESSED_FRAMES, cancellationToken);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             await WaitFramesAsync(cancellationToken);
         }
@@ -76,7 +78,7 @@ namespace Void2610.Noema
             var pressed = HeldState();
             foreach (var button in buttons) pressed = WithPressed(pressed, button);
             InputSystem.QueueStateEvent(gamepad, pressed);
-            await WaitFramesAsync(cancellationToken);
+            await WaitFramesAsync(PRESSED_FRAMES, cancellationToken);
             // 離しを届けないと、次の押下が同じ向きのときに新しい押下として扱われない
             InputSystem.QueueStateEvent(gamepad, HeldState());
             await WaitFramesAsync(cancellationToken);
@@ -168,9 +170,11 @@ namespace Void2610.Noema
             _ => GamepadButton.Select,
         };
 
-        private static async Awaitable WaitFramesAsync(CancellationToken cancellationToken)
+        private static Awaitable WaitFramesAsync(CancellationToken cancellationToken) => WaitFramesAsync(FRAMES_PER_STEP, cancellationToken);
+
+        private static async Awaitable WaitFramesAsync(int frames, CancellationToken cancellationToken)
         {
-            for (var i = 0; i < FRAMES_PER_STEP; i++) await Awaitable.NextFrameAsync(cancellationToken);
+            for (var i = 0; i < frames; i++) await Awaitable.NextFrameAsync(cancellationToken);
         }
     }
 }
