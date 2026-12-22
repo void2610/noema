@@ -57,7 +57,14 @@ namespace Void2610.Noema
         public static async Task<string> DeviceDrag(string from, string to, string via = "", float timeoutSeconds = 0f)
         {
             var deadline = Time.realtimeSinceStartup + timeoutSeconds;
-            while (!UiWorldPointer.ProbeGrab(UiQuery.FindById(from), out _).Success && Time.realtimeSinceStartup < deadline) await Awaitable.NextFrameAsync();
+            // 手札へ飛んでくるカードのように、見えていても動いている間は掴めないので、同じ点に止まるまで待つ
+            for (Vector2? last = null; Time.realtimeSinceStartup < deadline;)
+            {
+                var canGrab = UiWorldPointer.ProbeGrab(UiQuery.FindById(from), out var point).Success;
+                if (canGrab && last is { } previous && (point - previous).sqrMagnitude < 1f) break;
+                last = canGrab ? point : null;
+                await Awaitable.NextFrameAsync();
+            }
             var stops = new List<UiNode>();
             foreach (var id in via.Split(" > ", StringSplitOptions.RemoveEmptyEntries).Append(to).Prepend(from))
             {
