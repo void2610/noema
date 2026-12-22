@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -50,6 +51,22 @@ namespace Void2610.Noema
             if (node == null) return UiQuery.DescribeNotFound(id);
             var result = await UiWorldPointer.DeviceHoverAsync(node);
             return result.Success ? $"hovered: {result.Message}" : $"failed: {result.Message}";
+        }
+
+        [LiminalCommand("Ui/DeviceDrag", Description = "from のノードを入力デバイス (仮想マウス) で掴み、to のノードの上で離す。マップのマスなどのワールド要素へも運べる。via に ID を渡すと、そこを通ってから to へ運ぶ (\" > \" 区切りで複数)。timeoutSeconds を正にすると、掴めるようになるまでその秒数だけ待つ (掴むのは 1 回)。離した先が受け取ったかは利用側の状態で確かめる。成功で \"dragged: <from> -> <to>\"")]
+        public static async Task<string> DeviceDrag(string from, string to, string via = "", float timeoutSeconds = 0f)
+        {
+            var deadline = Time.realtimeSinceStartup + timeoutSeconds;
+            while (!UiWorldPointer.ProbeGrab(UiQuery.FindById(from), out _).Success && Time.realtimeSinceStartup < deadline) await Awaitable.NextFrameAsync();
+            var stops = new List<UiNode>();
+            foreach (var id in via.Split(" > ", StringSplitOptions.RemoveEmptyEntries).Append(to).Prepend(from))
+            {
+                var node = UiQuery.FindById(id.Trim());
+                if (node == null) return UiQuery.DescribeNotFound(id.Trim());
+                stops.Add(node);
+            }
+            var result = await UiWorldPointer.DeviceDragAsync(stops[0], stops[^1], stops.GetRange(1, stops.Count - 2));
+            return result.Success ? $"dragged: {result.Message}" : $"failed: {result.Message}";
         }
 
         [LiminalCommand("Ui/Navigate", Description = "ゲームパッドの十字キーを direction (Up / Down / Left / Right、斜めは UpLeft / UpRight / DownLeft / DownRight で 2 つを同時に押す) へ times 回押して離す (仮想ゲームパッド)。EventSystem ではなく入力デバイスへ流すので、ゲーム側のナビゲーションの配線まで通る。成功で \"navigated: <direction> x<times>\"。動いた先は Ui/Focused で観測する")]

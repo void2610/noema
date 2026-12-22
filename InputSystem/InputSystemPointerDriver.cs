@@ -10,7 +10,7 @@ namespace Void2610.Noema
     /// 仮想マウスを追加し、状態イベントを Input System へ流して実入力と同じ経路でゲームへ届けるドライバ。
     /// 操作中は実マウスを無効化する (位置が Value 型アクションの場合、複数デバイスでは値の大きい側が勝ち、仮想側の位置が無視されうるため)
     /// </summary>
-    public sealed class InputSystemPointerDriver : IUiPointerDriver
+    public sealed class InputSystemPointerDriver : IUiPointerDragDriver
     {
         private const string DEVICE_NAME = "NoemaVirtualMouse";
         // 状態イベントは次の Input System 更新で処理され、それを読む Update / アクションのコールバックはさらに後になる
@@ -64,6 +64,20 @@ namespace Void2610.Noema
             Acquire();
             InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition }.WithButton(MouseButton.Left));
             await WaitFramesAsync(cancellationToken);
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition });
+            await WaitFramesAsync(cancellationToken);
+        }
+
+        public async Awaitable HoldAsync(Vector2 screenPosition, CancellationToken cancellationToken)
+        {
+            Acquire();
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition }.WithButton(MouseButton.Left));
+            await WaitFramesAsync(cancellationToken);
+        }
+
+        public async Awaitable DropAsync(Vector2 screenPosition, CancellationToken cancellationToken)
+        {
+            Acquire();
             InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition });
             await WaitFramesAsync(cancellationToken);
         }

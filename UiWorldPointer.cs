@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using UnityEngine;
 
@@ -22,6 +25,18 @@ namespace Void2610.Noema
 
         /// <summary>操作用のポインタを画面から取り除き、ゲーム側のホバーを解く (次に動かすときに付け直す)</summary>
         void Leave();
+    }
+
+    /// <summary>
+    /// 左ボタンを押したままポインタを動かせるドライバ。<see cref="UiWorldPointer.DeviceDragAsync"/> が使う
+    /// </summary>
+    public interface IUiPointerDragDriver : IUiPointerDriver
+    {
+        /// <summary>左ボタンを押したままポインタを screenPosition へ動かし、ゲーム側が読むまで待つ。押していなければその位置で押し始める</summary>
+        Awaitable HoldAsync(Vector2 screenPosition, CancellationToken cancellationToken);
+
+        /// <summary>screenPosition で左ボタンを離し、ゲーム側が読むまで待つ</summary>
+        Awaitable DropAsync(Vector2 screenPosition, CancellationToken cancellationToken);
     }
 
     /// <summary>
@@ -118,6 +133,66 @@ namespace Void2610.Noema
             {
                 Driver.Release();
             }
+        }
+
+        /// <summary>
+        /// from を入力デバイス (仮想マウス) で掴み、via を順に通って to の上で離す。uGUI の要素とワールド要素のどちらへも運べる。
+        /// 途中と離す位置は要素の矩形の中心で、動かしている間に要素が動いたら追いかけ直す。離した先が受け取ったかは利用側の状態で確かめる
+        /// </summary>
+        public static async Awaitable<UiPointer.ClickResult> DeviceDragAsync(UiNode from, UiNode to, IReadOnlyList<UiNode> via = null, CancellationToken cancellationToken = default)
+        {
+            if (from == null) return new UiPointer.ClickResult(false, "drag source not found");
+            if (to == null) return new UiPointer.ClickResult(false, "drop target not found");
+            var grab = ProbeGrab(from, out var held);
+            if (!grab.Success) return grab;
+            if (Driver is not IUiPointerDragDriver driver) return new UiPointer.ClickResult(false, "IUiPointerDragDriver が未設定 (Input System 連携が無効)");
+            var holding = false;
+            try
+            {
+                // 掴む要素が入場演出などで動いている間は掴まず、止まってから掴む
+                for (var attempt = 0; !holding; attempt++)
+                {
+                    if (attempt >= MAX_FOLLOW_ATTEMPTS) return new UiPointer.ClickResult(false, $"'{from.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+                    var aimed = held;
+                    await driver.MoveAsync(aimed, cancellationToken);
+                    grab = ProbeGrab(UiQuery.FindById(from.Id), out held);
+                    if (!grab.Success) return grab;
+                    holding = (held - aimed).sqrMagnitude <= SETTLED_DISTANCE * SETTLED_DISTANCE;
+                }
+                await driver.HoldAsync(held, cancellationToken);
+                foreach (var stop in (via ?? Array.Empty<UiNode>()).Append(to))
+                {
+                    var settled = false;
+                    for (var attempt = 0; attempt < MAX_FOLLOW_ATTEMPTS && !settled; attempt++)
+                    {
+                        var current = UiQuery.FindById(stop.Id);
+                        if (current is not { Visible: true }) return new UiPointer.ClickResult(false, $"'{stop.Id}' is not visible while dragging");
+                        held = current.ScreenBounds.center;
+                        await driver.HoldAsync(held, cancellationToken);
+                        var refreshed = UiQuery.FindById(stop.Id);
+                        settled = refreshed != null && (refreshed.ScreenBounds.center - held).sqrMagnitude <= SETTLED_DISTANCE * SETTLED_DISTANCE;
+                    }
+                    if (!settled) return new UiPointer.ClickResult(false, $"'{stop.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+                }
+                holding = false;
+                await driver.DropAsync(held, cancellationToken);
+                return new UiPointer.ClickResult(true, $"{from.Id} -> {to.Id}");
+            }
+            finally
+            {
+                // 途中で打ち切っても、ボタンを押したままの仮想マウスを残さない
+                if (holding) await driver.DropAsync(held, CancellationToken.None);
+                driver.Release();
+            }
+        }
+
+        /// <summary>いま掴めるか (見えていて、掴む点に届くか) を、何も押さずに調べる</summary>
+        public static UiPointer.ClickResult ProbeGrab(UiNode node, out Vector2 point)
+        {
+            point = default;
+            if (node == null) return new UiPointer.ClickResult(false, "drag source not found");
+            if (!node.Visible) return new UiPointer.ClickResult(false, $"'{node.Id}' is not visible");
+            return TryFindDevicePressPoint(node, out point, out var failure) ? new UiPointer.ClickResult(true, node.Id) : failure;
         }
 
         // 押す位置は実 Raycast で届く点にする。クリックハンドラを持たない要素は矩形の中心を押す
