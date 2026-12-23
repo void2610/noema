@@ -61,8 +61,9 @@ namespace Void2610.Noema
 
         // ポインタを動かしている間に要素が動いたとみなす距離 (ピクセル)
         private const float SETTLED_DISTANCE = 1f;
-        // 動く要素を追いかけ直す上限回数
-        private const int MAX_FOLLOW_ATTEMPTS = 10;
+        // 動く要素を追いかけ直す長さ (実時間の秒)。フレームレートが高いと回数はすぐ尽き、低いと 1 回で時間が尽きるので、回数の下限も持つ
+        private const float FOLLOW_SECONDS = 2f;
+        private const int MIN_FOLLOW_ATTEMPTS = 10;
 
         public static async Awaitable<UiPointer.ClickResult> ClickAsync(UiNode node, CancellationToken cancellationToken = default)
         {
@@ -75,7 +76,8 @@ namespace Void2610.Noema
                 // ポインタを動かす数フレームの間にカメラの追従等で要素が動くと、押した瞬間には別の要素を押してしまう。
                 // 動かした後に位置を取り直し、止まっていてそこで届くことを確かめてから押す
                 var current = node;
-                for (var attempt = 0; attempt < MAX_FOLLOW_ATTEMPTS; attempt++)
+                var startedAt = Time.realtimeSinceStartup;
+                for (var attempt = 0; CanFollow(attempt, startedAt); attempt++)
                 {
                     var point = current.ScreenBounds.center;
                     await Driver.MoveAsync(point, cancellationToken);
@@ -91,7 +93,7 @@ namespace Void2610.Noema
                     if (!probe.Success && settled) return probe;
                     current = refreshed;
                 }
-                return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+                return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({FOLLOW_SECONDS} seconds)");
             }
             finally
             {
@@ -113,7 +115,8 @@ namespace Void2610.Noema
             try
             {
                 // 入場演出などで要素が動いている間に押すと空振りするため、動かした後に押す点を取り直し、止まってから押す
-                for (var attempt = 0; attempt < MAX_FOLLOW_ATTEMPTS; attempt++)
+                var startedAt = Time.realtimeSinceStartup;
+                for (var attempt = 0; CanFollow(attempt, startedAt); attempt++)
                 {
                     await Driver.MoveAsync(point, cancellationToken);
                     var refreshed = UiQuery.FindById(node.Id);
@@ -127,7 +130,7 @@ namespace Void2610.Noema
                     }
                     point = refreshedPoint;
                 }
-                return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+                return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({FOLLOW_SECONDS} seconds)");
             }
             finally
             {
@@ -150,9 +153,10 @@ namespace Void2610.Noema
             try
             {
                 // 掴む要素が入場演出などで動いている間は掴まず、止まってから掴む
+                var startedAt = Time.realtimeSinceStartup;
                 for (var attempt = 0; !holding; attempt++)
                 {
-                    if (attempt >= MAX_FOLLOW_ATTEMPTS) return new UiPointer.ClickResult(false, $"'{from.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+                    if (!CanFollow(attempt, startedAt)) return new UiPointer.ClickResult(false, $"'{from.Id}' kept moving on screen ({FOLLOW_SECONDS} seconds)");
                     var aimed = held;
                     await driver.MoveAsync(aimed, cancellationToken);
                     grab = ProbeGrab(UiQuery.FindById(from.Id), out held);
@@ -163,7 +167,8 @@ namespace Void2610.Noema
                 foreach (var stop in (via ?? Array.Empty<UiNode>()).Append(to))
                 {
                     var settled = false;
-                    for (var attempt = 0; attempt < MAX_FOLLOW_ATTEMPTS && !settled; attempt++)
+                    startedAt = Time.realtimeSinceStartup;
+                    for (var attempt = 0; !settled && CanFollow(attempt, startedAt); attempt++)
                     {
                         var current = UiQuery.FindById(stop.Id);
                         if (current is not { Visible: true }) return new UiPointer.ClickResult(false, $"'{stop.Id}' is not visible while dragging");
@@ -172,7 +177,7 @@ namespace Void2610.Noema
                         var refreshed = UiQuery.FindById(stop.Id);
                         settled = refreshed != null && (refreshed.ScreenBounds.center - held).sqrMagnitude <= SETTLED_DISTANCE * SETTLED_DISTANCE;
                     }
-                    if (!settled) return new UiPointer.ClickResult(false, $"'{stop.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+                    if (!settled) return new UiPointer.ClickResult(false, $"'{stop.Id}' kept moving on screen ({FOLLOW_SECONDS} seconds)");
                 }
                 holding = false;
                 await driver.DropAsync(held, cancellationToken);
@@ -195,6 +200,8 @@ namespace Void2610.Noema
             return TryFindDevicePressPoint(node, out point, out var failure) ? new UiPointer.ClickResult(true, node.Id) : failure;
         }
 
+        private static bool CanFollow(int attempt, float startedAt) => attempt < MIN_FOLLOW_ATTEMPTS || Time.realtimeSinceStartup - startedAt < FOLLOW_SECONDS;
+
         // 押す位置は実 Raycast で届く点にする。クリックハンドラを持たない要素は矩形の中心を押す
         private static bool TryFindDevicePressPoint(UiNode node, out Vector2 point, out UiPointer.ClickResult failure)
         {
@@ -215,7 +222,8 @@ namespace Void2610.Noema
             if (Driver == null) return new UiPointer.ClickResult(false, "IUiPointerDriver が未設定 (Input System 連携が無効)");
             // クリックと同じく、ポインタを動かしている間に要素が動いたら追いかけ直す
             var current = node;
-            for (var attempt = 0; attempt < MAX_FOLLOW_ATTEMPTS; attempt++)
+            var startedAt = Time.realtimeSinceStartup;
+            for (var attempt = 0; CanFollow(attempt, startedAt); attempt++)
             {
                 var point = current.ScreenBounds.center;
                 await Driver.MoveAsync(point, cancellationToken);
@@ -224,7 +232,7 @@ namespace Void2610.Noema
                 if ((refreshed.ScreenBounds.center - point).sqrMagnitude <= SETTLED_DISTANCE * SETTLED_DISTANCE) return new UiPointer.ClickResult(true, node.Id);
                 current = refreshed;
             }
-            return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({MAX_FOLLOW_ATTEMPTS} attempts)");
+            return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({FOLLOW_SECONDS} seconds)");
         }
 
         /// <summary>
