@@ -13,6 +13,9 @@ namespace Void2610.Noema
     {
         public const float DEFAULT_THRESHOLD = 0.005f;
 
+        // フレームが重いと 1 枚ごとに間隔の秒数を使い切り、演出が動き出す前の 2 枚を静止と取り違える
+        private const int MIN_FRAMES_BETWEEN_CAPTURES = 3;
+
         private static int CaptureWidth => NoemaConfig.VisualCaptureWidth;
         private static int CaptureHeight => NoemaConfig.VisualCaptureHeight;
 
@@ -32,7 +35,7 @@ namespace Void2610.Noema
         }
 
         /// <summary>
-        /// 描画が落ち着くのを待ってから比較する。interval 秒 (実時間) ごとに撮り直し、連続する 2 枚が一致した時点の画を使う。
+        /// 描画が落ち着くのを待ってから比較する。interval 秒 (実時間) ごと、少なくとも数フレームは空けて撮り直し、連続する 2 枚が一致した時点の画を使う。
         /// 実時間で動く Animator や Selectable の色遷移はフレーム数では完了時点が決まらない (マシンのフレームレートで変わる) ため。
         /// timeout までに落ち着かない (ループ演出が映っている) ときは最後の画で比較する。そうした領域は masks で外す
         /// </summary>
@@ -47,7 +50,8 @@ namespace Void2610.Noema
                 while (Time.realtimeSinceStartup < deadline)
                 {
                     var next = Time.realtimeSinceStartup + interval;
-                    while (Time.realtimeSinceStartup < next) await Awaitable.NextFrameAsync(cancellationToken);
+                    var nextFrame = Time.frameCount + MIN_FRAMES_BETWEEN_CAPTURES;
+                    while (Time.realtimeSinceStartup < next || Time.frameCount < nextFrame) await Awaitable.NextFrameAsync(cancellationToken);
                     var current = Capture();
                     var stable = IsSame(previous, current, masks);
                     Object.Destroy(previous);
