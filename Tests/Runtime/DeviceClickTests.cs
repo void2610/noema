@@ -67,11 +67,11 @@ namespace Void2610.Noema.Tests
             Assert.That(point.x, Is.EqualTo(node.ScreenBounds.center.x).Within(1f));
         }
 
-        // Raycast に当たるようになるのは、グラフィックが一度描画されてから
+        // Raycast に当たるのは Canvas が一度更新された後。EndOfFrameAsync は batchmode で返らないので、次のフレームを 2 回待つ
         private static async Awaitable WaitForLayoutAsync()
         {
             await Awaitable.NextFrameAsync();
-            await Awaitable.EndOfFrameAsync();
+            await Awaitable.NextFrameAsync();
         }
 
         /// <summary>最初に押されたときだけ、ポインタの下から逃げる</summary>
