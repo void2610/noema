@@ -66,13 +66,18 @@ namespace Void2610.Noema
         /// <summary>point の最前面でクリックを受ける要素が target 自身またはその祖先 / 子孫なら true</summary>
         internal static bool IsClickHandledBy(Vector2 point, GameObject target)
         {
-            if (EventSystem.current == null) return false;
+            var handler = FindClickHandler(point);
+            return handler != null && IsRelated(handler, target);
+        }
+
+        /// <summary>point を押したときにクリックを受ける GameObject。無ければ null</summary>
+        internal static GameObject FindClickHandler(Vector2 point)
+        {
+            if (EventSystem.current == null) return null;
             var eventData = new PointerEventData(EventSystem.current) { position = point };
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(eventData, hits);
-            if (hits.Count == 0) return false;
-            var handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
-            return handler != null && IsRelated(handler, target);
+            return hits.Count == 0 ? null : ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
         }
 
         /// <summary>

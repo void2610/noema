@@ -18,6 +18,7 @@ namespace Void2610.Noema.Tests
         private GameObject _eventSystem;
         private GameObject _canvas;
         private RectTransform _button;
+        private int _clicks;
 
         [SetUp]
         public void SetUp()
@@ -30,6 +31,8 @@ namespace Void2610.Noema.Tests
             _button = (RectTransform)button.transform;
             _button.SetParent(_canvas.transform, false);
             _button.sizeDelta = new Vector2(BUTTON_SIZE, BUTTON_SIZE);
+            _clicks = 0;
+            button.GetComponent<Button>().onClick.AddListener(() => _clicks++);
         }
 
         [TearDown]
@@ -38,6 +41,18 @@ namespace Void2610.Noema.Tests
             UiWorldPointer.Driver.Leave();
             Object.Destroy(_canvas);
             Object.Destroy(_eventSystem);
+        }
+
+        [Test]
+        public async Task 押してから離すまでに要素がポインタの下から外れたら_いまの位置で押し直す()
+        {
+            _button.gameObject.AddComponent<EscapeOnFirstPress>();
+            await WaitForLayoutAsync();
+
+            var result = await UiWorldPointer.DeviceClickAsync(UiQuery.FindById(BUTTON_ID));
+
+            Assert.That(result.Success, Is.True, result.Message);
+            Assert.That(_clicks, Is.EqualTo(1));
         }
 
         [Test]
@@ -57,6 +72,19 @@ namespace Void2610.Noema.Tests
         {
             await Awaitable.NextFrameAsync();
             await Awaitable.EndOfFrameAsync();
+        }
+
+        /// <summary>最初に押されたときだけ、ポインタの下から逃げる</summary>
+        private sealed class EscapeOnFirstPress : MonoBehaviour, IPointerDownHandler
+        {
+            private bool _escaped;
+
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (_escaped) return;
+                _escaped = true;
+                ((RectTransform)transform).anchoredPosition += new Vector2(BUTTON_SIZE * 1.5f, 0f);
+            }
         }
     }
 }

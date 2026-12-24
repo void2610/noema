@@ -173,7 +173,7 @@ noema 自体はテストフレームワーク非依存の観測・操作 API 集
 |---|---|
 | `Ui/Click` `Ui/Hover` `Ui/Submit` `Ui/Drag` | `clicked: <id>` / `failed: <理由>` |
 | `Ui/ClickWithin` `Ui/IdWithin` | ID の接頭辞と表示文字で一覧の 1 件を選ぶ (カード名で選ぶ等) |
-| `Ui/DeviceClick` | 見えている点を仮想マウスで押す (入力アクションを購読する UI 向け) |
+| `Ui/DeviceClick` | 見えている点を仮想マウスで押し、クリックが届くまで見届ける (入力アクションを購読する UI 向け) |
 | `Ui/DeviceHover` | 仮想マウスを乗せたままにする。押せる要素は実 Raycast で届く点、届かなければ矩形の中心へ動かす (ポインタの位置をデバイスから読むホバー選択の検証用)。外すのは `Ui/Unhover` |
 | `Ui/DeviceDrag` | 仮想マウスで掴み、別の要素やワールド要素 (マスなど) の上で離す。`via` で途中に通る要素を指定できる。`dragged: <from> -> <to>` / `failed: <理由>` |
 | `Ui/Navigate` | ゲームパッドの十字キーを仮想ゲームパッドで押して離す (`direction`, `times`)。斜め (`UpLeft` / `UpRight` / `DownLeft` / `DownRight`) は 2 つの向きを同時に押す。`navigated: <direction> x<times>`。動いた先は `Ui/Focused` で観測する |

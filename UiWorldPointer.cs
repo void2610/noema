@@ -123,11 +123,8 @@ namespace Void2610.Noema
                     if (refreshed == null) return new UiPointer.ClickResult(false, $"'{node.Id}' disappeared while moving the pointer");
                     if (!refreshed.Visible) return new UiPointer.ClickResult(false, $"'{node.Id}' is not visible");
                     if (!TryFindDevicePressPoint(refreshed, out var refreshedPoint, out failure)) return failure;
-                    if ((refreshedPoint - point).sqrMagnitude <= SETTLED_DISTANCE * SETTLED_DISTANCE)
-                    {
-                        await Driver.PressAsync(point, cancellationToken);
-                        return new UiPointer.ClickResult(true, node.Id);
-                    }
+                    var settled = (refreshedPoint - point).sqrMagnitude <= SETTLED_DISTANCE * SETTLED_DISTANCE;
+                    if (settled && await TryPressAsync(refreshed, point, cancellationToken)) return new UiPointer.ClickResult(true, node.Id);
                     point = refreshedPoint;
                 }
                 return new UiPointer.ClickResult(false, $"'{node.Id}' kept moving on screen ({FOLLOW_SECONDS} seconds)");
@@ -136,6 +133,33 @@ namespace Void2610.Noema
             {
                 Driver.Release();
             }
+        }
+
+        /// <summary>
+        /// node の point を押して離す。押してから離すまでに要素がポインタの下から外れ、EventSystem がクリックを届けなかったときだけ false。
+        /// 押したことで消えた要素や、EventSystem を通さず入力アクションで受ける要素は、押せたとみなす
+        /// </summary>
+        private static async Awaitable<bool> TryPressAsync(UiNode node, Vector2 point, CancellationToken cancellationToken)
+        {
+            if (!IsPressable(node))
+            {
+                await Driver.PressAsync(point, cancellationToken);
+                return true;
+            }
+            var handler = UiPointer.FindClickHandler(point);
+            if (handler == null) return false;
+            var receipt = handler.AddComponent<UiClickReceipt>();
+            try
+            {
+                await Driver.PressAsync(point, cancellationToken);
+            }
+            finally
+            {
+                if (receipt) UnityEngine.Object.Destroy(receipt);
+            }
+            if (receipt.Received) return true;
+            var current = UiQuery.FindById(node.Id);
+            return current is not { Visible: true } || UiPointer.IsClickHandledBy(point, current.GameObject) || !TryFindDevicePressPoint(current, out _, out _);
         }
 
         /// <summary>
@@ -202,10 +226,13 @@ namespace Void2610.Noema
 
         private static bool CanFollow(int attempt, float startedAt) => attempt < MIN_FOLLOW_ATTEMPTS || Time.realtimeSinceStartup - startedAt < FOLLOW_SECONDS;
 
+        // EventSystem からクリックを受ける要素か
+        private static bool IsPressable(UiNode node) => node.Role is UiRole.Button or UiRole.Checkbox or UiRole.Clickable;
+
         // 押す位置は実 Raycast で届く点にする。クリックハンドラを持たない要素は矩形の中心を押す
         private static bool TryFindDevicePressPoint(UiNode node, out Vector2 point, out UiPointer.ClickResult failure)
         {
-            if (node.Role is UiRole.Button or UiRole.Checkbox or UiRole.Clickable) return UiPointer.TryFindReachablePoint(node, out point, out failure);
+            if (IsPressable(node)) return UiPointer.TryFindReachablePoint(node, out point, out failure);
             point = node.ScreenBounds.center;
             failure = default;
             return true;
@@ -245,7 +272,7 @@ namespace Void2610.Noema
             if (node.IsWorld) return await HoverAsync(node, cancellationToken);
             if (!node.Visible) return new UiPointer.ClickResult(false, $"'{node.Id}' is not visible");
             if (Driver == null) return new UiPointer.ClickResult(false, "IUiPointerDriver が未設定 (Input System 連携が無効)");
-            var point = node.Role is UiRole.Button or UiRole.Checkbox or UiRole.Clickable && UiPointer.TryFindReachablePoint(node, out var reachable, out _)
+            var point = IsPressable(node) && UiPointer.TryFindReachablePoint(node, out var reachable, out _)
                 ? reachable
                 : node.ScreenBounds.center;
             await Driver.MoveAsync(point, cancellationToken);
