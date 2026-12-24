@@ -1,0 +1,30 @@
+{
+    "name": "Void2610.Noema.PlayMode.Tests",
+    "rootNamespace": "Void2610.Noema.Tests",
+    "references": [
+        "UnityEngine.TestRunner",
+        "Void2610.Noema",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "NOEMA_INPUT_SYSTEM"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "NOEMA_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -1,0 +1,62 @@
+using System.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace Void2610.Noema.Tests
+{
+    /// <summary>
+    /// 仮想マウスで押した uGUI のボタンに、実際の EventSystem がクリックを届けるかを確かめる
+    /// </summary>
+    public sealed class DeviceClickTests
+    {
+        private const string BUTTON_ID = "NoemaTestCanvas/Button";
+        private const float BUTTON_SIZE = 200f;
+
+        private GameObject _eventSystem;
+        private GameObject _canvas;
+        private RectTransform _button;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _eventSystem = new GameObject("NoemaTestEventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            _eventSystem.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            _canvas = new GameObject("NoemaTestCanvas", typeof(Canvas), typeof(GraphicRaycaster));
+            _canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var button = new GameObject("Button", typeof(Image), typeof(Button));
+            _button = (RectTransform)button.transform;
+            _button.SetParent(_canvas.transform, false);
+            _button.sizeDelta = new Vector2(BUTTON_SIZE, BUTTON_SIZE);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            UiWorldPointer.Driver.Leave();
+            Object.Destroy(_canvas);
+            Object.Destroy(_eventSystem);
+        }
+
+        [Test]
+        public async Task 中心が画面の外にあるときは_見えている点のうち中心に近い点を押す()
+        {
+            _button.anchorMin = _button.anchorMax = new Vector2(0.5f, 0f);
+            _button.anchoredPosition = new Vector2(0f, -10f);
+            await WaitForLayoutAsync();
+            var node = UiQuery.FindById(BUTTON_ID);
+
+            Assert.That(UiPointer.TryFindReachablePoint(node, out var point, out var failure), Is.True, failure.Message);
+            Assert.That(point.x, Is.EqualTo(node.ScreenBounds.center.x).Within(1f));
+        }
+
+        // Raycast に当たるようになるのは、グラフィックが一度描画されてから
+        private static async Awaitable WaitForLayoutAsync()
+        {
+            await Awaitable.NextFrameAsync();
+            await Awaitable.EndOfFrameAsync();
+        }
+    }
+}

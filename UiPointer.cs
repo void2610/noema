@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -245,7 +246,7 @@ namespace Void2610.Noema
         private const int SAMPLE_GRID = 5;
 
         // node に実 Raycast を撃ち、最前面の T ハンドラが node 自身 (またはその祖先 / 子孫) であることを確かめる。
-        // まず中心を試し、届かなければ矩形内の格子点を試す (扇状に重なる手札のように、見えている端だけが押せる要素のため)。
+        // まず中心を試し、届かなければ矩形内の格子点を中心に近い順に試す (扇状に重なる手札のように、見えている一部だけが押せる要素のため)。
         // どこにも届かなければ中心での失敗理由を返す
         private static ClickResult Resolve<T>(UiNode node, bool requireInteractable, out PointerEventData eventData, out RaycastResult topHit, out GameObject handler)
             where T : IEventSystemHandler
@@ -267,22 +268,23 @@ namespace Void2610.Noema
 
             var centerResult = TryPoint<T>(node, node.ScreenBounds.center, pixelRect, out eventData, out topHit, out handler);
             if (centerResult.Success) return centerResult;
-            var bounds = node.ScreenBounds;
-            for (var y = 0; y < SAMPLE_GRID; y++)
+            foreach (var point in SamplePoints(node.ScreenBounds))
             {
-                for (var x = 0; x < SAMPLE_GRID; x++)
-                {
-                    // 縁ちょうどは隣の要素と境界を共有するため、各セルの中心を使う
-                    var point = new Vector2(
-                        bounds.xMin + bounds.width * (x + 0.5f) / SAMPLE_GRID,
-                        bounds.yMin + bounds.height * (y + 0.5f) / SAMPLE_GRID);
-                    if (TryPoint<T>(node, point, pixelRect, out eventData, out topHit, out handler).Success) return new ClickResult(true, node.Id);
-                }
+                if (TryPoint<T>(node, point, pixelRect, out eventData, out topHit, out handler).Success) return new ClickResult(true, node.Id);
             }
             eventData = null;
             topHit = default;
             handler = null;
             return centerResult;
+        }
+
+        // 縁の近くを押すと、縮む演出の途中では押してから離すまでに外れるため、中心に近い順に並べる
+        private static IEnumerable<Vector2> SamplePoints(Rect bounds)
+        {
+            return Enumerable.Range(0, SAMPLE_GRID * SAMPLE_GRID)
+                // 縁ちょうどは隣の要素と境界を共有するため、各セルの中心を使う
+                .Select(i => bounds.min + Vector2.Scale(bounds.size, new Vector2(i % SAMPLE_GRID + 0.5f, i / SAMPLE_GRID + 0.5f) / SAMPLE_GRID))
+                .OrderBy(point => (point - bounds.center).sqrMagnitude);
         }
 
         private static ClickResult TryPoint<T>(UiNode node, Vector2 position, Rect pixelRect, out PointerEventData eventData, out RaycastResult topHit, out GameObject handler)
