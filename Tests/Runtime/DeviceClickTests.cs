@@ -1,20 +1,27 @@
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace Void2610.Noema.Tests
 {
     /// <summary>
-    /// 仮想マウスで押した uGUI のボタンに、実際の EventSystem がクリックを届けるかを確かめる
+    /// 仮想マウスで押した uGUI のボタンに、実際の EventSystem がクリックを届けるかを確かめる。
+    /// 利用側のシナリオと同じ Play の中で続けて走るため、残っている画面や EventSystem に左右されないようにする
     /// </summary>
     public sealed class DeviceClickTests
     {
+        private const string TEST_ASSEMBLY = "Void2610.Noema.PlayMode.Tests";
         private const string BUTTON_ID = "NoemaTestCanvas/Button";
         private const float BUTTON_SIZE = 200f;
 
+        private IDisposable _prefixScope;
+        private EventSystem[] _otherEventSystems;
         private GameObject _eventSystem;
         private GameObject _canvas;
         private RectTransform _button;
@@ -23,10 +30,16 @@ namespace Void2610.Noema.Tests
         [SetUp]
         public void SetUp()
         {
+            // 選択中の要素を追う利用側の部品がボタンを指すと、ID がその部品のものに変わる
+            _prefixScope = NoemaConfig.PushProjectAssemblyPrefix(TEST_ASSEMBLY);
+            _otherEventSystems = Object.FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
+            foreach (var other in _otherEventSystems) other.enabled = false;
             _eventSystem = new GameObject("NoemaTestEventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
             _eventSystem.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
             _canvas = new GameObject("NoemaTestCanvas", typeof(Canvas), typeof(GraphicRaycaster));
-            _canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var canvas = _canvas.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = short.MaxValue;
             var button = new GameObject("Button", typeof(Image), typeof(Button));
             _button = (RectTransform)button.transform;
             _button.SetParent(_canvas.transform, false);
@@ -39,8 +52,10 @@ namespace Void2610.Noema.Tests
         public void TearDown()
         {
             UiWorldPointer.Driver.Leave();
-            Object.Destroy(_canvas);
-            Object.Destroy(_eventSystem);
+            Object.DestroyImmediate(_canvas);
+            Object.DestroyImmediate(_eventSystem);
+            foreach (var other in _otherEventSystems.Where(other => other)) other.enabled = true;
+            _prefixScope.Dispose();
         }
 
         [Test]
