@@ -19,8 +19,11 @@ namespace Void2610.Noema
 
         private static InputSystemPointerDriver _installed;
 
-        private readonly List<InputDevice> _disabledMice = new();
+        // 位置を 0 に戻した実マウス。値はこちらで止めたか (元から止まっていたものは、片付けで有効にしない)
+        private readonly Dictionary<InputDevice, bool> _silencedMice = new();
         private Mouse _mouse;
+        // 最後に送った位置。デバイスから読むと、Editor の更新の中では Editor 側の古い値が返る
+        private Vector2 _position;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Install()
@@ -38,18 +41,18 @@ namespace Void2610.Noema
             var created = _mouse == null || !_mouse.added;
             var mouse = Acquire();
             // 位置の値が変わらないとアクションの performed が出ず、ゲームは直前に実マウスが残した位置を持ち続けるため、同じ位置へは一度ずらしてから戻す
-            if (Vector2.Distance(mouse.position.ReadValue(), screenPosition) < SAME_POSITION_EPSILON)
+            if (!created && Vector2.Distance(_position, screenPosition) < SAME_POSITION_EPSILON)
             {
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition + Vector2.right });
+                Send(mouse, screenPosition + Vector2.right);
                 await Awaitable.NextFrameAsync(cancellationToken);
             }
             // 実マウスの無い環境では、作った直後の位置が最初に観測される位置になり、位置の変化で判定するホバー選択が動いたと見なさないため、ずらした位置を先に読ませる
             else if (created)
             {
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition + Vector2.right });
+                Send(mouse, screenPosition + Vector2.right);
                 await WaitFramesAsync(cancellationToken);
             }
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition });
+            Send(mouse, screenPosition);
             await WaitFramesAsync(cancellationToken);
         }
 
@@ -61,35 +64,32 @@ namespace Void2610.Noema
 
         public async Awaitable PressAsync(Vector2 screenPosition, CancellationToken cancellationToken)
         {
-            Acquire();
-            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition }.WithButton(MouseButton.Left));
+            Send(Acquire(), screenPosition, true);
             await WaitFramesAsync(cancellationToken);
-            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition });
+            Send(_mouse, screenPosition);
             await WaitFramesAsync(cancellationToken);
         }
 
         public async Awaitable HoldAsync(Vector2 screenPosition, CancellationToken cancellationToken)
         {
-            Acquire();
-            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition }.WithButton(MouseButton.Left));
+            Send(Acquire(), screenPosition, true);
             await WaitFramesAsync(cancellationToken);
         }
 
         public async Awaitable DropAsync(Vector2 screenPosition, CancellationToken cancellationToken)
         {
-            Acquire();
-            InputSystem.QueueStateEvent(_mouse, new MouseState { position = screenPosition });
+            Send(Acquire(), screenPosition);
             await WaitFramesAsync(cancellationToken);
         }
 
         public void Release()
         {
             GameInputRouting.Release(this);
-            foreach (var device in _disabledMice)
+            foreach (var (device, disabledHere) in _silencedMice)
             {
-                if (device.added) InputSystem.EnableDevice(device);
+                if (disabledHere && device.added) InputSystem.EnableDevice(device);
             }
-            _disabledMice.Clear();
+            _silencedMice.Clear();
         }
 
         public void Leave()
@@ -105,14 +105,22 @@ namespace Void2610.Noema
             if (_mouse == null || !_mouse.added) _mouse = InputSystem.AddDevice<Mouse>(DEVICE_NAME);
             foreach (var device in InputSystem.devices)
             {
-                if (device is not Mouse || device == _mouse || !device.enabled) continue;
-                // 無効化だけでは Value 型アクションに実マウスの位置の大きさが残り、仮想側より大きいと仮想側が無視されるため、位置ごと 0 に戻してから止める
+                if (device is not Mouse || device == _mouse) continue;
+                var known = _silencedMice.TryGetValue(device, out var disabledHere);
+                if (known && !device.enabled) continue;
+                // Value 型アクションは位置の大きい側を使うので、実マウスの位置も 0 に戻す。無効化は位置を残し、Editor の更新の中では Editor 側の古い位置を書き戻すので、戻すのは止めた後にする
+                _silencedMice[device] = disabledHere || device.enabled;
+                if (device.enabled) InputSystem.DisableDevice(device);
                 InputSystem.ResetDevice(device, alsoResetDontResetControls: true);
-                InputSystem.DisableDevice(device);
-                _disabledMice.Add(device);
             }
             _mouse.MakeCurrent();
             return _mouse;
+        }
+
+        private void Send(Mouse mouse, Vector2 screenPosition, bool pressed = false)
+        {
+            _position = screenPosition;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = screenPosition }.WithButton(MouseButton.Left, pressed));
         }
 
         private void Dispose() => Leave();
