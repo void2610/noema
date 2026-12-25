@@ -29,6 +29,17 @@ namespace Void2610.Noema
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
         }
 
+        /// <summary>
+        /// 仮想デバイスを、送ったイベントがゲームへ届く状態にして返す。無ければ name で足す。
+        /// 操作の合間にウィンドウが前面から外れると、Input System は仮想デバイスも止めて以後のイベントを捨てるため、操作のたびに通す
+        /// </summary>
+        public static TDevice Prepare<TDevice>(TDevice device, string name) where TDevice : InputDevice
+        {
+            if (device == null || !device.added) device = InputSystem.AddDevice<TDevice>(name);
+            InputSystem.EnableDevice(device);
+            return device;
+        }
+
         /// <summary>owner の操作を終える。誰も使わなくなったら設定を戻す</summary>
         public static void Release(object owner)
         {

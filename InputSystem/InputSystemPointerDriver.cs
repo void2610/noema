@@ -102,7 +102,7 @@ namespace Void2610.Noema
         private Mouse Acquire()
         {
             GameInputRouting.Acquire(this);
-            if (_mouse == null || !_mouse.added) _mouse = InputSystem.AddDevice<Mouse>(DEVICE_NAME);
+            _mouse = GameInputRouting.Prepare(_mouse, DEVICE_NAME);
             foreach (var device in InputSystem.devices)
             {
                 if (device is not Mouse || device == _mouse) continue;

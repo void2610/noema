@@ -89,7 +89,7 @@ namespace Void2610.Noema
         private Gamepad Acquire()
         {
             GameInputRouting.Acquire(this);
-            if (_gamepad == null || !_gamepad.added) _gamepad = InputSystem.AddDevice<Gamepad>(DEVICE_NAME);
+            _gamepad = GameInputRouting.Prepare(_gamepad, DEVICE_NAME);
             // Gamepad.current で修飾ボタン (LB など) を見るゲームが、仮想側の状態を読むようにする
             _gamepad.MakeCurrent();
             return _gamepad;
@@ -121,7 +121,7 @@ namespace Void2610.Noema
         private Keyboard AcquireKeyboard()
         {
             GameInputRouting.Acquire(this);
-            if (_keyboard == null || !_keyboard.added) _keyboard = InputSystem.AddDevice<Keyboard>(KEYBOARD_DEVICE_NAME);
+            _keyboard = GameInputRouting.Prepare(_keyboard, KEYBOARD_DEVICE_NAME);
             // Keyboard.current でキーを見るゲームが、仮想側の状態を読むようにする
             _keyboard.MakeCurrent();
             return _keyboard;
